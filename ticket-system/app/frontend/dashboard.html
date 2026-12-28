@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard - Ticket & Alert System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
+
+  <!-- Top Navbar -->
+  <header class="bg-[#1e2d45] text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">🛠️</span>
+        <h1 class="text-lg font-bold tracking-tight">Ticket & Alert System</h1>
+        <span id="nav-role-badge" class="text-xs bg-slate-600/80 text-slate-100 px-2.5 py-0.5 rounded-full font-medium"></span>
+      </div>
+      <button onclick="logout()" class="text-xs border border-slate-500 hover:bg-slate-700 px-3 py-1.5 rounded-md transition">
+        Sign Out
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Create New Ticket + Discord Preview -->
+      <div class="lg:col-span-5 space-y-5">
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+          <h2 class="text-base font-bold text-slate-900">Create New Ticket</h2>
+          <p class="text-xs text-slate-500 mb-4">Submit a new maintenance or alert ticket</p>
+
+          <form id="ticket-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Ticket Title</label>
+              <input id="ticket-title" type="text" placeholder="e.g. Broken AC Unit in Office Room 204" required
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+              <textarea id="ticket-desc" rows="3" placeholder="Describe the issue..."
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Attach Image (Image URL / Cloud Storage)</label>
+              <input id="ticket-img" type="url" placeholder="https://example.com/photo.jpg (optional)"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <button type="submit"
+              class="w-full bg-[#4f46e5] hover:bg-indigo-700 text-white text-sm font-medium py-2.5 rounded-md transition">
+              Submit Ticket & Send Alert
+            </button>
+          </form>
+
+          <div class="mt-3 text-[11px] bg-slate-50 border border-slate-200 text-slate-500 px-3 py-2 rounded-md">
+            ⚡ Event routed via Pub/Sub → Cloud Function → Discord Alert
+          </div>
+          <p id="ticket-msg" class="text-xs mt-2"></p>
+        </div>
+
+        <!-- Discord Alert Webhook Preview Card -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-4">
+          <h3 class="text-xs font-bold text-slate-700 mb-2">Discord Alert Webhook (Live Notification)</h3>
+          <div class="bg-[#2b2d31] text-slate-200 rounded-lg p-3 text-xs font-mono">
+            <div class="flex gap-1.5 mb-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <div class="w-7 h-7 rounded-full bg-[#5865F2] flex items-center justify-center text-white shrink-0 font-sans font-bold">B</div>
+              <p id="discord-preview" class="leading-relaxed text-slate-200">
+                [Bot] Waiting for new ticket alert...
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Ticket Table -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+        <div class="flex items-center justify-between mb-1">
+          <h2 id="table-heading" class="text-base font-bold text-slate-900">Ticket History & Status</h2>
+          <button onclick="loadTickets()" class="text-xs text-slate-500 hover:text-slate-800 border border-slate-200 px-2.5 py-1 rounded-md">↻ Refresh</button>
+        </div>
+        <p id="table-subheading" class="text-xs text-slate-500 mb-4">View and track reported issues</p>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center gap-2 mb-4">
+          <button onclick="setFilter('all')" id="filter-all" class="px-3.5 py-1 rounded-full text-xs font-medium bg-[#4f46e5] text-white">All</button>
+          <button onclick="setFilter('open')" id="filter-open" class="px-3.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">Open</button>
+          <button onclick="setFilter('closed')" id="filter-closed" class="px-3.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">Closed</button>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 font-semibold">
+                <th class="py-2.5 pr-3">ID</th>
+                <th class="py-2.5 pr-3">Title</th>
+                <th class="py-2.5 pr-3 text-center">Image</th>
+                <th class="py-2.5 pr-3">Status</th>
+                <th class="py-2.5 pr-3">Date</th>
+                <th id="th-actions" class="py-2.5 text-right hidden">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ticket-tbody" class="divide-y divide-slate-100">
+              <tr><td colspan="6" class="py-6 text-center text-slate-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    const token = localStorage.getItem("token");
+    const role = (localStorage.getItem("role") || "user").toLowerCase();
+    const username = localStorage.getItem("username") || "";
+
+    // ถ้ายังไม่ล็อกอิน ให้ดีดกลับไปหน้า login.html
+    if (!token) {
+      window.location.href = "login.html";
+    }
+
+    let currentFilter = "all";
+    let cachedTickets = [];
+
+    const isAdmin = role === "admin";
+    document.getElementById("nav-role-badge").textContent = `Role: ${role.charAt(0).toUpperCase() + role.slice(1)}`;
+    document.getElementById("table-heading").textContent = isAdmin ? "Ticket History & Status" : "My Submitted Tickets";
+    document.getElementById("table-subheading").textContent = isAdmin ? "Manage all reported tickets in the system" : "View and track your reported issues";
+    document.getElementById("th-actions").classList.toggle("hidden", !isAdmin);
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = "login.html";
+    }
+
+    document.getElementById("ticket-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("ticket-title").value.trim();
+      const description = document.getElementById("ticket-desc").value.trim();
+      const image_url = document.getElementById("ticket-img").value.trim() || null;
+      const msg = document.getElementById("ticket-msg");
+
+      try {
+        const res = await fetch(`${API_URL}/tickets`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ title, description, image_url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Submit failed");
+
+        document.getElementById("ticket-form").reset();
+        msg.className = "text-xs mt-2 text-emerald-600";
+        msg.textContent = `Ticket #${data.id} submitted successfully!`;
+        document.getElementById("discord-preview").textContent =
+          `[Bot] Ticket Alert: #${data.id} - ${data.title} (Status: OPEN, Created by: ${username})`;
+
+        loadTickets();
+      } catch (err) {
+        msg.className = "text-xs mt-2 text-rose-600";
+        msg.textContent = err.message;
+      }
+    });
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      ["all", "open", "closed"].forEach((f) => {
+        const btn = document.getElementById(`filter-${f}`);
+        btn.className = f === filter
+          ? "px-3.5 py-1 rounded-full text-xs font-medium bg-[#4f46e5] text-white"
+          : "px-3.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200";
+      });
+      renderTickets();
+    }
+
+    async function loadTickets() {
+      try {
+        const res = await fetch(`${API_URL}/tickets`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.status === 401) return logout();
+        cachedTickets = await res.json();
+        if (cachedTickets.length > 0) {
+          const latest = cachedTickets[0];
+          document.getElementById("discord-preview").textContent =
+            `[Bot] Ticket Alert: #${latest.id} - ${latest.title} (Status: ${latest.status.toUpperCase()})`;
+        }
+        renderTickets();
+      } catch (err) {
+        document.getElementById("ticket-tbody").innerHTML =
+          `<tr><td colspan="6" class="py-6 text-center text-rose-500">Failed to load tickets: ${err.message}</td></tr>`;
+      }
+    }
+
+    function renderTickets() {
+      const tbody = document.getElementById("ticket-tbody");
+      const filtered = cachedTickets.filter((t) => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "open") return t.status.toLowerCase() !== "closed";
+        return t.status.toLowerCase() === "closed";
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">No tickets found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((t) => {
+        const isClosed = t.status.toLowerCase() === "closed";
+        const statusBadge = isClosed
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold text-[10px]">CLOSED</span>`
+          : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-semibold text-[10px]">OPEN</span>`;
+
+        const imgCell = t.image_url
+          ? `<a href="${t.image_url}" target="_blank" class="text-indigo-600 hover:underline">📎 View</a>`
+          : `<span class="text-slate-300">-</span>`;
+
+        const actionCell = isAdmin
+          ? `<td class="py-3 text-right">
+              ${isClosed
+                ? `<span class="text-slate-400 text-[11px]">Resolved</span>`
+                : `<button onclick="closeTicket(${t.id})" class="border border-slate-300 hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded text-[11px] font-medium">Close Ticket</button>`}
+            </td>`
+          : "";
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 pr-3 font-mono text-slate-500">#${t.id}</td>
+            <td class="py-3 pr-3 font-medium text-slate-800">${t.title}</td>
+            <td class="py-3 pr-3 text-center">${imgCell}</td>
+            <td class="py-3 pr-3">${statusBadge}</td>
+            <td class="py-3 pr-3 text-slate-500 whitespace-nowrap">${new Date(t.created_at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</td>
+            ${actionCell}
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function closeTicket(id) {
+      await fetch(`${API_URL}/tickets/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: "closed" }),
+      });
+      loadTickets();
+    }
+
+    loadTickets();
+  </script>
+</body>
+</html>
