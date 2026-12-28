@@ -1,0 +1,9 @@
+
+# Secrets & Environment
+.env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
