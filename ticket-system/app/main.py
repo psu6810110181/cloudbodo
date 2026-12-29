@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from .worker import enqueue_ticket_alert
 
 from .database import Base, engine, get_db
 from . import models, schemas, auth
@@ -66,6 +67,13 @@ def create_ticket(
     db.add(new_ticket)
     db.commit()
     db.refresh(new_ticket)
+    enqueue_ticket_alert({
+        "id": new_ticket.id,
+        "title": new_ticket.title,
+        "description": new_ticket.description,
+        "status": new_ticket.status,
+        "created_by": current_user.username,
+    })
     return new_ticket
 
 @app.get("/tickets", response_model=List[schemas.TicketOut])
