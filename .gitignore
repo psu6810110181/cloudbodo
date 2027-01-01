@@ -1,9 +1,13 @@
-
 # Secrets & Environment
 .env
+*.pem
+*.key
 
 # Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
+
+# Python
+__pycache__/
