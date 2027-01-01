@@ -3,10 +3,10 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from .worker import enqueue_ticket_alert
+from worker import enqueue_ticket_alert
 
-from .database import Base, engine, get_db
-from . import models, schemas, auth
+from database import Base, engine, get_db
+import models, schemas, auth
 
 # สร้างตารางใน DB อัตโนมัติตอนเริ่มรัน
 Base.metadata.create_all(bind=engine)
@@ -136,3 +136,11 @@ def delete_ticket(
         raise HTTPException(status_code=403, detail="Not authorized")
     db.delete(ticket)
     db.commit()
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
+@app.get("/")
+def read_root():
+    return FileResponse("frontend/login.html")
+
+app.mount("/", StaticFiles(directory="frontend"), name="frontend")
