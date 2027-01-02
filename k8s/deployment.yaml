@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: ticket-app-deployment
+  name: ticket-app
   labels:
     app: ticket-app
 spec:
@@ -20,18 +20,39 @@ spec:
           ports:
             - containerPort: 8080
           env:
-            - name: PROJECT_ID
+            - name: GCP_PROJECT_ID
               value: "project-cc2117db-f53e-4a19-a44"
-            - name: REGION
-              value: "asia-southeast1"
-            - name: PUBSUB_TOPIC
-              value: "ticket-events"
-            - name: GCS_BUCKET
-              value: "ticket-images-project-cc2117db-f53e-4a19-a44"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ticket-app-secrets
+                  key: DATABASE_URL
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ticket-app-secrets
+                  key: SECRET_KEY
+            - name: DISCORD_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ticket-app-secrets
+                  key: DISCORD_WEBHOOK_URL
           resources:
             requests:
               cpu: "100m"
-              memory: "128Mi"
+              memory: "256Mi"
             limits:
               cpu: "500m"
               memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10

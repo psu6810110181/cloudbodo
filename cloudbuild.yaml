@@ -1,50 +1,57 @@
+substitutions:
+  _REGION: asia-southeast1
+  _REPO_NAME: CloudBuDu
+  _SERVICE_NAME: ticket-app
+  _SERVICE_ACCOUNT: ticket-app-run-sa@project-cc2117db-f53e-4a19-a44.iam.gserviceaccount.com
+
 steps:
-  # Step 1: Build Docker Image จากโค้ดในโฟลเดอร์ app/
+  # 1. Build Docker image จากโฟลเดอร์ ./app
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'build'
       - '-t'
-      - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app:$COMMIT_SHA'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${COMMIT_SHA}'
       - '-t'
-      - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app:latest'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:latest'
       - './app'
 
-  # Step 2: Push Image ขึ้น Artifact Registry
+  # 2. Push Docker image ขึ้น Artifact Registry
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'push'
       - '--all-tags'
-      - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}'
 
-  # Step 3: Deploy ขึ้น Cloud Run Service: ticket-app
+  # 3. Deploy ขึ้น Cloud Run พร้อมผูก Service Account และ Secret Manager
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
     args:
       - 'run'
       - 'deploy'
-      - 'ticket-app'
+      - '${_SERVICE_NAME}'
       - '--image'
-      - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app:$COMMIT_SHA'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${COMMIT_SHA}'
       - '--region'
-      - 'asia-southeast1'
+      - '${_REGION}'
       - '--platform'
       - 'managed'
-      - '--allow-unauthenticated'
+      - '--port'
+      - '8080'
       - '--min-instances'
       - '0'
       - '--max-instances'
       - '5'
-      - '--concurrency'
-      - '40'
+      - '--service-account'
+      - '${_SERVICE_ACCOUNT}'
       - '--set-env-vars'
-      - 'PROJECT_ID=project-cc2117db-f53e-4a19-a44,REGION=asia-southeast1,PUBSUB_TOPIC=ticket-events,GCS_BUCKET=ticket-images-project-cc2117db-f53e-4a19-a44'
-      # หมายเหตุ: เมื่อสร้าง Secret ใน Secret Manager เสร็จแล้ว ให้เอาเครื่องหมาย # หน้า 2 บรรทัดล่างนี้ออกครับ
-      # - '--set-secrets'
-      # - 'DB_PASSWORD=DB_PASSWORD:latest,JWT_SECRET=JWT_SECRET:latest'
+      - 'GCP_PROJECT_ID=${PROJECT_ID}'
+      - '--set-secrets'
+      - 'DATABASE_URL=DATABASE_URL:latest,SECRET_KEY=JWT_SECRET:latest,DISCORD_WEBHOOK_URL=DISCORD_WEBHOOK_URL:latest'
+      - '--allow-unauthenticated'
 
 images:
-  - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app:$COMMIT_SHA'
-  - 'asia-southeast1-docker.pkg.dev/project-cc2117db-f53e-4a19-a44/ticket-repo/ticket-app:latest'
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:${COMMIT_SHA}'
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO_NAME}/${_SERVICE_NAME}:latest'
 
 options:
   logging: CLOUD_LOGGING_ONLY
